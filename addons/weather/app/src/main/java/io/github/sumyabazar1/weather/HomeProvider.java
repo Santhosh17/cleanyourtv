@@ -150,7 +150,7 @@ public final class HomeProvider extends ContentProvider {
      * content://io.github.sumyabazar1.weather.home/calendar with the selection "yyyy-MM": that month and the 45 days
      * after it as rows of date (yyyyMMdd), kind (0 public holiday, 1 festival or observance, Kannada festivals
      * included, 2 Kannada moon or vrata day: Kannada.marks, 3 the lunar month and samvatsara from that day on, 4 the
-     * day's panchanga lines, for the month's own days: Kannada.panchanga) and name, in date order. Holidays are read online at most weekly (Holidays) and kept; the panchanga is worked out here, for
+     * day's panchanga lines, for the month's own days: Kannada.panchanga) and name, in date order. Holidays are read online every hour while the TV is on (Holidays) and kept; the panchanga is worked out here, for
      * sunrise at the weather city (Bengaluru before one is picked).
      */
     private Cursor calendar(String selection) {
@@ -162,18 +162,9 @@ public final class HomeProvider extends ContentProvider {
             first = java.time.LocalDate.now().withDayOfMonth(1);
         }
         java.time.LocalDate last = first.plusMonths(1).plusDays(45);
+        Holidays.schedule(getContext());
+        Holidays.refresh(getContext(), false);
         SharedPreferences h = getContext().getSharedPreferences("holidays", 0);
-        if (System.currentTimeMillis() - h.getLong("at", 0) > Holidays.REFRESH_MS) {
-            try {
-                java.util.List<String> lines = Holidays.parse(Holidays.fetch());
-                if (!lines.isEmpty()) {
-                    h.edit().putString("list", android.text.TextUtils.join("\n", lines))
-                            .putLong("at", System.currentTimeMillis()).apply();
-                }
-            } catch (Exception e) {
-                // offline: keep the last list, try again next time
-            }
-        }
         SharedPreferences place = getContext().getSharedPreferences("place", 0);
         double lat = place.contains("name") ? Double.longBitsToDouble(place.getLong("lat", 0)) : 12.97;
         double lon = place.contains("name") ? Double.longBitsToDouble(place.getLong("lon", 0)) : 77.59;

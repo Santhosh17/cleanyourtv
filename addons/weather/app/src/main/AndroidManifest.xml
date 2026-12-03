@@ -4,8 +4,10 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <!-- The only permission: Open-Meteo, for the place search, the weather and the air quality. -->
+    <!-- Open-Meteo, for the place search, the weather and the air quality, and the public India holidays calendar. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To set the hourly holidays alarm again after a restart (Holidays.Sync). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="false"
@@ -27,6 +29,15 @@
 
         <!-- The current reading for the Clean Your TV home screen, which shows it above the dock (HomeProvider).
              Read-only weather words; it fetches only when Home asks, at most every 30 minutes. -->
+        <!-- Reads the public India holidays calendar every hour while the TV is on (Holidays). -->
+        <receiver
+            android:name=".Holidays$Sync"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name=".HomeProvider"
             android:authorities="io.github.sumyabazar1.weather.home"

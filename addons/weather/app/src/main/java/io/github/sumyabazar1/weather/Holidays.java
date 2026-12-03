@@ -11,12 +11,54 @@ import java.util.List;
 
 /**
  * India's holidays and festivals from Google's public "Holidays in India" calendar: a plain iCalendar file that needs
- * no account and has nothing to do with anyone's own calendar. It runs a few years ahead, so a weekly read is plenty.
+ * no account and has nothing to do with anyone's own calendar. Read every hour while the TV is on: an inexact hourly
+ * alarm that does not wake the TV (Sync), and Home's calendar query when the last read is older than that.
  */
 final class Holidays {
     static final String URL = "https://calendar.google.com/calendar/ical/"
             + "en.indian%23holiday%40group.v.calendar.google.com/public/basic.ics";
-    static final long REFRESH_MS = 7 * 24 * 3600_000L;
+    static final long REFRESH_MS = 3600_000L;
+
+    /** Reads the list again when the last read is an hour old, or always with {@code force}; offline keeps the last. */
+    static synchronized void refresh(android.content.Context context, boolean force) {
+        android.content.SharedPreferences h = context.getSharedPreferences("holidays", 0);
+        if (!force && System.currentTimeMillis() - h.getLong("at", 0) < REFRESH_MS) return;
+        try {
+            List<String> lines = parse(fetch());
+            if (!lines.isEmpty()) {
+                h.edit().putString("list", android.text.TextUtils.join("\n", lines))
+                        .putLong("at", System.currentTimeMillis()).apply();
+            }
+        } catch (IOException | RuntimeException e) {
+            // offline: keep the last list, try again at the next hour
+        }
+    }
+
+    /**
+     * The next read an hour ahead, within 5 minutes: set at boot, each time it fires (Sync) and at each of Home's
+     * calendar queries (which read the list themselves when it is an hour old). RTC: it waits while the TV sleeps.
+     */
+    static void schedule(android.content.Context context) {
+        context.getSystemService(android.app.AlarmManager.class).setWindow(android.app.AlarmManager.RTC,
+                System.currentTimeMillis() + REFRESH_MS, 5 * 60_000L, android.app.PendingIntent.getBroadcast(context, 0,
+                        new android.content.Intent(context, Sync.class), android.app.PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    /** The hourly alarm and boot: sets the alarm, and reads the list off the main thread. */
+    public static final class Sync extends android.content.BroadcastReceiver {
+        @Override
+        public void onReceive(android.content.Context context, android.content.Intent intent) {
+            schedule(context);
+            PendingResult done = goAsync();
+            new Thread(() -> {
+                try {
+                    refresh(context, true);   // an inexact alarm can come a few minutes early
+                } finally {
+                    done.finish();
+                }
+            }, "holidays").start();
+        }
+    }
 
     static String fetch() throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(URL).openConnection();

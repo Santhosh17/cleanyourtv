@@ -2619,7 +2619,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean calendarOn = true;
     private int calendarOpacity;
     private CalendarCard.Days calendarDays;
-    /** The day the calendar was last read for, and when (elapsed ms): read again each new day or every 6 hours. */
+    /** The day the calendar was last read for, and when (elapsed ms): read again each new day or every hour. */
     private java.time.LocalDate calendarFor;
     private long calendarReadAt;
 
@@ -2628,7 +2628,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!calendarOn) return;
         java.time.LocalDate today = java.time.LocalDate.now();
         long now = SystemClock.elapsedRealtime();
-        if (today.equals(calendarFor) && now - calendarReadAt < 6 * 60 * MINUTE_MS) return;
+        if (today.equals(calendarFor) && now - calendarReadAt < 60 * MINUTE_MS) return;
         calendarFor = today;
         calendarReadAt = now;
         new Thread(() -> {
