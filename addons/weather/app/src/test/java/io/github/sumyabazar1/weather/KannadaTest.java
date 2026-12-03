@@ -51,4 +51,14 @@ public class KannadaTest {
         assertEquals("20270126|P|Republic Day", got.get(0));
         assertEquals("20270114|O|Makar Sankranti, Pongal", got.get(1));
     }
+
+    @Test
+    public void panchangaLinesForDeepavali2024() {
+        String[] lines = mysuru.panchanga(LocalDate.of(2024, 11, 1)).split("\n");
+        assertEquals(4, lines.length);
+        assertEquals(true, lines[0].startsWith(Kannada.AMAVASYA + " · "));
+        // Friday's Rahu kala is the fourth eighth of the day, from about 10:30 in Mysuru then.
+        assertEquals(true, lines[2].startsWith("ರಾಹುಕಾಲ 10:"));
+        assertEquals(true, lines[3].startsWith("ಗುಳಿಕ "));
+    }
 }

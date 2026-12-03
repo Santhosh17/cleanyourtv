@@ -2645,23 +2645,29 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return r.centerX() < calendarCard.getLeft() + calendarCard.getWidth() * calendarCard.getScaleX();
     }
 
-    /** Just above the dock app's name, shrunk (from its bottom left) to stay below the clock's date. */
+    /**
+     * Fills the free space: from below the clock's date to just above the dock app's name, and from its margin to
+     * the weather cards (which shrink from their right edge). So it grows and shrinks with the tile size (columns).
+     */
     private void placeCalendar(boolean show) {
-        if (calendarDays == null || lastDockTop < 0 || calendarCard.getHeight() == 0) return;
-        float bottom = lastDockTop - 40 * density - hero.getHeight() - 8 * density;
+        if (calendarDays == null || lastDockTop < 0) return;
         View date = findViewById(R.id.date);
         Rect r = new Rect(0, 0, date.getWidth(), date.getHeight());
         root.offsetDescendantRectToMyCoords(date, r);
-        float scale = Math.min(1f, (bottom - r.bottom - 12 * density) / calendarCard.getHeight());
-        if (hasWeather) {   // and left of the weather cards, which shrink from their right edge
-            float cardsLeft = weatherNow.getX() + weatherNow.getWidth() * (1 - weatherNow.getScaleX());
-            scale = Math.min(scale, (cardsLeft - calendarCard.getLeft() - 16 * density) / calendarCard.getWidth());
+        float top = r.bottom + 14 * density;
+        float bottom = lastDockTop - 40 * density - hero.getHeight() - 10 * density;
+        float right = hasWeather ? weatherNow.getX() + weatherNow.getWidth() * (1 - weatherNow.getScaleX()) - 16 * density
+                : calendarCard.getLeft() + 300 * density;
+        int h = Math.round(bottom - top);
+        int w = Math.round(Math.min(Math.min(right - calendarCard.getLeft(), 320 * density), h * 1.3f));   // no wider than it reads
+        if (w <= 0 || h <= 0) return;
+        ViewGroup.LayoutParams lp = calendarCard.getLayoutParams();
+        if (lp.width != w || lp.height != h) {
+            lp.width = w;
+            lp.height = h;
+            calendarCard.setLayoutParams(lp);
         }
-        calendarCard.setPivotX(0);
-        calendarCard.setPivotY(calendarCard.getHeight());
-        calendarCard.setScaleX(scale);
-        calendarCard.setScaleY(scale);
-        calendarCard.setY(bottom - calendarCard.getHeight());
+        calendarCard.setY(top);
         if (show) calendarCard.setAlpha(1f);
     }
 

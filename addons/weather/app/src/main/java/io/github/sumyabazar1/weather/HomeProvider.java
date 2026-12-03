@@ -149,7 +149,8 @@ public final class HomeProvider extends ContentProvider {
     /**
      * content://io.github.sumyabazar1.weather.home/calendar with the selection "yyyy-MM": that month and the 45 days
      * after it as rows of date (yyyyMMdd), kind (0 public holiday, 1 festival or observance, 2 Kannada panchanga day:
-     * Amavasya, Hunnime, Ekadashi, 3 the lunar month and samvatsara from that day on) and name, in date order. Holidays are read online at most weekly (Holidays) and kept; the panchanga is worked out here, for
+     * Amavasya, Hunnime, Ekadashi, 3 the lunar month and samvatsara from that day on, 4 the day's panchanga lines, for
+     * the month's own days: Kannada.panchanga) and name, in date order. Holidays are read online at most weekly (Holidays) and kept; the panchanga is worked out here, for
      * sunrise at the weather city (Bengaluru before one is picked).
      */
     private Cursor calendar(String selection) {
@@ -192,6 +193,7 @@ public final class HomeProvider extends ContentProvider {
             java.util.List<Object[]> day = rows.computeIfAbsent(key, x -> new java.util.ArrayList<>());
             if (newMonth) day.add(0, new Object[]{Integer.parseInt(key), 3, k.month(d)});
             if (name != null) day.add(new Object[]{Integer.parseInt(key), 2, name});
+            if (d.getMonth() == first.getMonth()) day.add(new Object[]{Integer.parseInt(key), 4, k.panchanga(d)});
             newMonth = Kannada.AMAVASYA.equals(name);
         }
         for (java.util.List<Object[]> day : rows.values()) for (Object[] row : day) out.addRow(row);   // empty days add nothing
