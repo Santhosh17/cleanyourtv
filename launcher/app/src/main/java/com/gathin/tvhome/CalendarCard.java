@@ -250,9 +250,15 @@ public final class CalendarCard extends View {
         }
         // Everything scales with the tighter of its width and height; the spare height decides the rows and whether
         // the panchanga fits.
-        float k = Math.max(0.7f, Math.min(1.35f, Math.min(getWidth() / (W * dp), getHeight() / (H * dp)))), u = dp * k;
-        float pad = 9 * u, cell = (getWidth() - 2 * pad) / 7f;
         LocalDate focusDay = picked != null ? picked : shown.equals(YearMonth.from(today)) ? today : null;
+        String[] lines = focusDay == null || days == null ? null : days.panchanga.get(key(focusDay));
+        int lead = shown.atDay(1).getDayOfWeek().getValue() % 7;   // Sunday first, as Indian calendars print it
+        int weeks = (lead + shown.lengthOfMonth() + 6) / 7;   // 4 to 6
+        float k = Math.max(0.7f, Math.min(1.35f, Math.min(getWidth() / (W * dp), getHeight() / (H * dp))));
+        // Smaller text rather than fewer panchanga lines, down to 80%: header, weeks, gap, lines, footer, padding.
+        if (lines != null) k = Math.min(k, Math.max(0.8f, getHeight() / ((67 + weeks * 14 + lines.length * 12.5f + 29.5f) * dp)));
+        float u = dp * k;
+        float pad = 9 * u, cell = (getWidth() - 2 * pad) / 7f;
 
         text.setTextAlign(Paint.Align.LEFT);
         text.setTypeface(Typeface.DEFAULT_BOLD);
@@ -267,10 +273,8 @@ public final class CalendarCard extends View {
             canvas.drawText(lunar, pad, pad + 27 * u, text);
         }
 
-        String[] lines = focusDay == null || days == null ? null : days.panchanga.get(key(focusDay));
         String bottom = picked != null ? dayLine(picked) : focusDay != null ? nextLine() : null;
-        int lead = shown.atDay(1).getDayOfWeek().getValue() % 7;   // Sunday first, as Indian calendars print it
-        float lineH = 12.5f * u, top = pad + 40 * u, weeks = (lead + shown.lengthOfMonth() + 6) / 7;   // 4 to 6
+        float lineH = 12.5f * u, top = pad + 40 * u;
         float rowMin = 14 * u, rowMax = 24 * u;
         float footer = (bottom != null ? lineH + 8 * u : 0) + pad;
         // As many panchanga lines as fit under the grid, the most looked-for first (tithi, nakshatra, Rahu kala).

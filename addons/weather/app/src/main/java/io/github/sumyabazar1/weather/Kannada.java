@@ -47,18 +47,97 @@ final class Kannada {
         return (int) Math.floor(Astro.elongation(Astro.julianDay(millis)) / 12) + 1;
     }
 
-    static String marked(int tithi) {
-        if (tithi == 15) return HUNNIME;
-        if (tithi == 30) return AMAVASYA;
-        return tithi == 11 || tithi == 26 ? EKADASHI : null;
+    /** Ekadashi names by amanta month (Chaitra first), the bright fortnight's then the dark one's. */
+    private static final String[] SHUKLA_EKADASHI = {"ಕಾಮದಾ", "ಮೋಹಿನಿ", "ನಿರ್ಜಲಾ", "ಶಯನಿ", "ಪುತ್ರದಾ", "ಪರಿವರ್ತಿನಿ",
+            "ಪಾಶಾಂಕುಶಾ", "ಉತ್ಥಾನ", "ಮೋಕ್ಷದಾ", "ಪುತ್ರದಾ", "ಜಯಾ", "ಆಮಲಕೀ"};
+    private static final String[] KRISHNA_EKADASHI = {"ವರೂಥಿನಿ", "ಅಪರಾ", "ಯೋಗಿನಿ", "ಕಾಮಿಕಾ", "ಅಜಾ", "ಇಂದಿರಾ", "ರಮಾ",
+            "ಉತ್ಪನ್ನಾ", "ಸಫಲಾ", "ಷಟ್ತಿಲಾ", "ವಿಜಯಾ", "ಪಾಪಮೋಚನಿ"};
+    /** Festivals Karnataka keeps on a bright-fortnight tithi: {month (Chaitra 0), tithi}, then the name. */
+    private static final int[][] FESTIVAL_AT = {{0, 1}, {1, 3}, {1, 5}, {1, 14}, {4, 5}, {5, 3}, {5, 14}, {6, 9},
+            {7, 1}, {7, 12}, {8, 6}, {8, 13}, {10, 7}};
+    private static final String[] FESTIVAL = {"ಯುಗಾದಿ", "ಅಕ್ಷಯ ತೃತೀಯ · ಬಸವ ಜಯಂತಿ", "ಶಂಕರ ಜಯಂತಿ", "ನರಸಿಂಹ ಜಯಂತಿ",
+            "ನಾಗರ ಪಂಚಮಿ", "ಸ್ವರ್ಣ ಗೌರಿ ವ್ರತ", "ಅನಂತ ಚತುರ್ದಶಿ", "ಆಯುಧ ಪೂಜೆ", "ಬಲಿಪಾಡ್ಯಮಿ", "ಉತ್ಥಾನ ದ್ವಾದಶಿ", "ಚಂಪಾ ಷಷ್ಠಿ",
+            "ಹನುಮದ್ ವ್ರತ", "ರಥಸಪ್ತಮಿ"};
+    static final int FESTIVAL_KIND = 1, VRATA_KIND = 2;
+    private static final long HOUR = 3600_000L;
+
+    /**
+     * The day's marks as {kind, name}: festivals (FESTIVAL_KIND), and moon and vrata days (VRATA_KIND): Hunnime,
+     * Amavasya (Mahalaya in Bhadrapada), each Ekadashi by name (Vaikuntha with the Sun in Dhanu), Pradosha
+     * (Trayodashi at sunset), Sankashti (Krishna Chaturthi at moonrise, about 3 h 20 min after sunset), Masa or Maha
+     * Shivaratri (Krishna Chaturdashi at midnight) and Varamahalakshmi (Shravana's Friday before Hunnime).
+     * A day stands for the tithi at its sunrise and any that begins and ends before the next one; the evening and
+     * night vratas go to the first of two days whose evening or midnight falls in the tithi.
+     */
+    java.util.List<Object[]> marks(LocalDate date) {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        long rise = sunrise(date);
+        int at = tithi(rise), next = tithi(sunrise(date.plusDays(1)));
+        int[] month = monthAt(rise), after = null;
+        boolean adhika = month[1] == 1;
+        java.util.List<Integer> covered = new java.util.ArrayList<>();
+        covered.add(at);
+        if (next != at) for (int t = at % 30 + 1; t != next; t = t % 30 + 1) covered.add(t);
+        for (int t : covered) {
+            int[] m = month;
+            if (t < at) {   // past this day's new moon: a tithi of the next month
+                if (after == null) after = monthAt(sunrise(date.plusDays(1)));
+                m = after;
+            }
+            boolean mAdhika = m[1] == 1;
+            if (t == 15) out.add(new Object[]{VRATA_KIND, HUNNIME});
+            if (t == 30) out.add(new Object[]{VRATA_KIND, m[0] == 5 && !mAdhika ? "ಮಹಾಲಯ " + AMAVASYA : AMAVASYA});
+            if (t == 11 || t == 26) out.add(new Object[]{VRATA_KIND, ekadashi(t, m[0], mAdhika, rise) + " " + EKADASHI});
+            if (!mAdhika) {
+                for (int i = 0; i < FESTIVAL_AT.length; i++) {
+                    if (FESTIVAL_AT[i][0] == m[0] && FESTIVAL_AT[i][1] == t) out.add(new Object[]{FESTIVAL_KIND, FESTIVAL[i]});
+                }
+            }
+        }
+        if (firstWith(date, d -> sunset(d), 13, 28)) out.add(new Object[]{VRATA_KIND, "ಪ್ರದೋಷ"});
+        if (firstWith(date, d -> sunset(d) + 10 * HOUR / 3, 19, 19)) out.add(new Object[]{VRATA_KIND, "ಸಂಕಷ್ಟ ಚತುರ್ಥಿ"});
+        if (firstWith(date, d -> d.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), 29, 29)) {
+            out.add(new Object[]{VRATA_KIND, month[0] == 10 && !adhika ? "ಮಹಾ ಶಿವರಾತ್ರಿ" : "ಮಾಸ ಶಿವರಾತ್ರಿ"});
+        }
+        if (month[0] == 4 && !adhika && date.getDayOfWeek() == java.time.DayOfWeek.FRIDAY && at >= 8 && at <= 15) {
+            out.add(new Object[]{FESTIVAL_KIND, "ವರಮಹಾಲಕ್ಷ್ಮಿ ವ್ರತ"});
+        }
+        return out;
     }
 
-    /** The day's marked name, or null. A tithi that begins and ends between two sunrises belongs to the first day. */
-    String day(LocalDate date) {
-        int at = tithi(sunrise(date)), next = tithi(sunrise(date.plusDays(1)));
-        String name = marked(at);
-        if (next != at) for (int t = at % 30 + 1; name == null && t != next; t = t % 30 + 1) name = marked(t);
-        return name;
+    /** True when the tithi at {@code moment} of this day is {@code a} or {@code b} and was not at the day before's. */
+    private boolean firstWith(LocalDate date, java.util.function.ToLongFunction<LocalDate> moment, int a, int b) {
+        int t = tithi(moment.applyAsLong(date)), before = tithi(moment.applyAsLong(date.minusDays(1)));
+        return (t == a || t == b) && t != before;
+    }
+
+    private long sunset(LocalDate date) {
+        long[] riseSet = Astro.sunriseSunset(date, lat, lon, zone);
+        return riseSet != null ? riseSet[1] : date.atTime(18, 0).atZone(zone).toInstant().toEpochMilli();
+    }
+
+    private static String ekadashi(int tithi, int month, boolean adhika, long rise) {
+        if (adhika) return tithi == 11 ? "ಪದ್ಮಿನಿ" : "ಪರಮಾ";
+        if (tithi == 11 && (int) (Astro.siderealSun(Astro.julianDay(rise)) / 30) == 8) return "ವೈಕುಂಠ";
+        return (tithi == 11 ? SHUKLA_EKADASHI : KRISHNA_EKADASHI)[month];
+    }
+
+    /** The lunar month that started before the last new moon: kept, as a day after day walk asks for it often. */
+    private double monthStart = Double.NaN, monthEnd;
+    private int monthIndex, monthAdhika;
+
+    /** {month index (Chaitra 0), 1 when adhika} at an instant. */
+    int[] monthAt(long millis) {
+        double jd = Astro.julianDay(millis);
+        if (Double.isNaN(monthStart) || jd < monthStart || jd >= monthEnd) {
+            monthStart = Astro.previousCrossing(jd, 0, Astro::elongation);
+            monthEnd = Astro.nextCrossing(monthStart + 0.01, 0, Astro::elongation);
+            // An amanta month is named for the sign the Sun enters during it; with no entry it is the adhika month.
+            int sign = (int) (Astro.siderealSun(monthStart) / 30), endSign = (int) (Astro.siderealSun(monthEnd) / 30);
+            monthIndex = (sign + 1) % 12;
+            monthAdhika = sign == endSign ? 1 : 0;
+        }
+        return new int[]{monthIndex, monthAdhika};
     }
 
     static String tithiName(int tithi) {
@@ -104,14 +183,9 @@ final class Kannada {
 
     /** "ಮಾರ್ಗಶಿರ · ಪರಾಭವ": the lunar month running at the date's sunrise and its samvatsara. */
     String month(LocalDate date) {
-        double jd = Astro.julianDay(sunrise(date));
-        double start = Astro.previousCrossing(jd, 0, Astro::elongation);
-        double end = Astro.nextCrossing(start + 0.01, 0, Astro::elongation);
-        // An amanta month is named for the sign the Sun enters during it; with no entry it is the adhika month.
-        int sign = (int) (Astro.siderealSun(start) / 30), endSign = (int) (Astro.siderealSun(end) / 30);
-        int index = (sign + 1) % 12;
+        int[] month = monthAt(sunrise(date));
         // Ugadi (Chaitra) opens the Shaka year, so January to April before it is still last year's.
-        int shaka = date.getYear() - (date.getMonthValue() <= 4 && index >= 9 ? 79 : 78);
-        return (sign == endSign ? ADHIKA : "") + MONTHS[index] + " · " + SAMVATSARA[(shaka + 11) % 60];
+        int shaka = date.getYear() - (date.getMonthValue() <= 4 && month[0] >= 9 ? 79 : 78);
+        return (month[1] == 1 ? ADHIKA : "") + MONTHS[month[0]] + " · " + SAMVATSARA[(shaka + 11) % 60];
     }
 }

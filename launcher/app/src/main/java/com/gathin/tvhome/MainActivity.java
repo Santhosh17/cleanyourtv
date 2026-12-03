@@ -2058,7 +2058,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void showHero(int position, float dockTopInRoot) {
         String label = adapter.labelAt(position);
         int color = adapter.ambientColorAt(position);
-        float y = dockTopInRoot - 14 * density - 26 * density - hero.getHeight();
+        float y = dockTopInRoot - HERO_GAP_DP * density - hero.getHeight();
         lastDockTop = dockTopInRoot;
         placeWeather(true);
         boolean changed = !label.contentEquals(heroName.getText());
@@ -2593,6 +2593,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             root.offsetDescendantRectToMyCoords(pill, r);
             scale = Math.min(1f, (bottom - r.bottom - 16 * density) / weatherNow.getHeight());
         }
+        // And share the row with the calendar: shrink enough to leave it a readable width (CALENDAR_MIN_DP).
+        if (calendarOn && calendarDays != null && weatherNow.getWidth() > 0) {
+            float cardsRight = weatherNow.getX() + weatherNow.getWidth();
+            float room = cardsRight - calendarCard.getLeft() - (CALENDAR_MIN_DP + 16) * density;
+            scale = Math.min(scale, room / weatherNow.getWidth());
+        }
         weatherNow.setPivotX(weatherNow.getWidth());
         weatherNow.setPivotY(weatherNow.getHeight());
         weatherNow.setScaleX(scale);
@@ -2605,6 +2611,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private CalendarCard calendarCard;
+    /** The narrowest the calendar gets beside the weather cards before they shrink for it. */
+    private static final int CALENDAR_MIN_DP = 200;
+    /** The dock app's name sits this far above the dock, leaving the calendar the room above it. */
+    private static final int HERO_GAP_DP = 12;
     /** Launcher settings > Weather > Calendar, and its background opacity (percent). */
     private boolean calendarOn = true;
     private int calendarOpacity;
@@ -2629,7 +2639,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 calendarCard.setVisibility(days != null ? View.VISIBLE : View.GONE);
                 if (days != null) {
                     calendarCard.show(days, calendarOpacity);
-                    calendarCard.post(() -> placeCalendar(heroShown));
+                    calendarCard.post(() -> placeWeather(heroShown));   // the cards make room, then the calendar fills it
                 }
             });
         }, "calendar").start();
@@ -2655,7 +2665,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Rect r = new Rect(0, 0, date.getWidth(), date.getHeight());
         root.offsetDescendantRectToMyCoords(date, r);
         float top = r.bottom + 14 * density;
-        float bottom = lastDockTop - 40 * density - hero.getHeight() - 10 * density;
+        float bottom = lastDockTop - HERO_GAP_DP * density - hero.getHeight() - 10 * density;
         float right = hasWeather ? weatherNow.getX() + weatherNow.getWidth() * (1 - weatherNow.getScaleX()) - 16 * density
                 : calendarCard.getLeft() + 300 * density;
         int h = Math.round(bottom - top);
