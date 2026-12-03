@@ -149,8 +149,7 @@ public final class HomeProvider extends ContentProvider {
     /**
      * content://io.github.sumyabazar1.weather.home/calendar with the selection "yyyy-MM": that month and the 45 days
      * after it as rows of date (yyyyMMdd), kind (0 public holiday, 1 festival or observance, 2 Kannada panchanga day:
-     * Amavasya, Hunnime, Ekadashi) and name, in date order; first a row with date 0 and today's lunar month and
-     * samvatsara. Holidays are read online at most weekly (Holidays) and kept; the panchanga is worked out here, for
+     * Amavasya, Hunnime, Ekadashi, 3 the lunar month and samvatsara from that day on) and name, in date order. Holidays are read online at most weekly (Holidays) and kept; the panchanga is worked out here, for
      * sunrise at the weather city (Bengaluru before one is picked).
      */
     private Cursor calendar(String selection) {
@@ -178,7 +177,6 @@ public final class HomeProvider extends ContentProvider {
         double lat = place.contains("name") ? Double.longBitsToDouble(place.getLong("lat", 0)) : 12.97;
         double lon = place.contains("name") ? Double.longBitsToDouble(place.getLong("lon", 0)) : 77.59;
         Kannada k = new Kannada(lat, lon, java.time.ZoneId.systemDefault());
-        out.addRow(new Object[]{0, -1, k.month(java.time.LocalDate.now())});
         java.util.TreeMap<String, java.util.List<Object[]>> rows = new java.util.TreeMap<>();
         String from = first.toString().replace("-", ""), to = last.toString().replace("-", "");
         for (String line : h.getString("list", "").split("\n")) {
@@ -187,12 +185,16 @@ public final class HomeProvider extends ContentProvider {
             rows.computeIfAbsent(p[0], d -> new java.util.ArrayList<>())
                     .add(new Object[]{Integer.parseInt(p[0]), "P".equals(p[1]) ? 0 : 1, p[2]});
         }
+        boolean newMonth = true;   // the range's first day, and each day after an Amavasya, opens a lunar month
         for (java.time.LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
             String name = k.day(d);
             String key = d.toString().replace("-", "");
-            if (name != null) rows.computeIfAbsent(key, x -> new java.util.ArrayList<>()).add(new Object[]{Integer.parseInt(key), 2, name});
+            java.util.List<Object[]> day = rows.computeIfAbsent(key, x -> new java.util.ArrayList<>());
+            if (newMonth) day.add(0, new Object[]{Integer.parseInt(key), 3, k.month(d)});
+            if (name != null) day.add(new Object[]{Integer.parseInt(key), 2, name});
+            newMonth = Kannada.AMAVASYA.equals(name);
         }
-        for (java.util.List<Object[]> day : rows.values()) for (Object[] row : day) out.addRow(row);
+        for (java.util.List<Object[]> day : rows.values()) for (Object[] row : day) out.addRow(row);   // empty days add nothing
         return out;
     }
 

@@ -507,6 +507,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero = findViewById(R.id.hero);
         weatherNow = findViewById(R.id.weatherNow);
         calendarCard = findViewById(R.id.calendarCard);
+        calendarCard.setHost(new CalendarCard.Host() {
+            @Override public void calendarUp() {
+                (btnInputs.getVisibility() == View.VISIBLE ? btnInputs : firstTopButton()).requestFocus();
+            }
+
+            @Override public void calendarDown() {
+                focusTile(singleRow ? lastFocused : lastFocused % COLUMNS);
+            }
+
+            @Override public void calendarMonth(java.time.YearMonth month) {
+                new Thread(() -> {
+                    CalendarCard.Days days = CalendarCard.read(getApplicationContext(), month);
+                    handler.post(() -> {
+                        if (days != null && !isDestroyed()) calendarCard.show(days, calendarOpacity);
+                    });
+                }, "calendar").start();
+            }
+        });
         SharedPreferences weatherChoices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         weatherAnimation = weatherChoices.getBoolean(LauncherSettingsActivity.WEATHER_ANIMATION_KEY, true);
         calendarOn = weatherChoices.getBoolean(LauncherSettingsActivity.CALENDAR_KEY, true);
@@ -2617,6 +2635,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }, "calendar").start();
     }
 
+    /** A dock tile whose middle is below the calendar on screen: Up from it goes to the calendar. */
+    private boolean underCalendar(int position) {
+        if (calendarDays == null || calendarCard.getVisibility() != View.VISIBLE || calendarCard.getAlpha() == 0f) return false;
+        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(position);
+        if (vh == null) return false;
+        Rect r = new Rect(0, 0, vh.itemView.getWidth(), vh.itemView.getHeight());
+        root.offsetDescendantRectToMyCoords(vh.itemView, r);
+        return r.centerX() < calendarCard.getLeft() + calendarCard.getWidth() * calendarCard.getScaleX();
+    }
+
     /** Just above the dock app's name, shrunk (from its bottom left) to stay below the clock's date. */
     private void placeCalendar(boolean show) {
         if (calendarDays == null || lastDockTop < 0 || calendarCard.getHeight() == 0) return;
@@ -2968,6 +2996,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     rtlAppGrid, keyCode == KeyEvent.KEYCODE_DPAD_LEFT);
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+            if (position < COLUMNS && underCalendar(position)) {
+                calendarCard.take();
+                return true;
+            }
             if (position < COLUMNS) return false;          // dock row: let focus move to the top bar
             target = position - COLUMNS;
         } else {

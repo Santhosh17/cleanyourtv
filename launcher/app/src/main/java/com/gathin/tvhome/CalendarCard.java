@@ -5,11 +5,15 @@ import android.database.Cursor;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.view.KeyEvent;
+import android.view.SoundEffectConstants;
 import android.view.View;
 
 import java.time.LocalDate;
@@ -18,18 +22,31 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The small month calendar beside the weather cards (Launcher settings > Weather > Calendar): this month with today
- * circled and a dot under each marked day, the Kannada lunar month and samvatsara, and the next marked day. The
- * Weather add-on supplies the days (India's holidays read online, the Kannada panchanga worked out on the TV); the
- * launcher itself never goes online. Drawn on one canvas: no child views to lay out.
+ * The small month calendar beside the weather cards (Launcher settings > Weather > Calendar): a month with today
+ * circled and a dot under each marked day, the Kannada lunar month and samvatsara, and a line naming the next marked
+ * day. The Weather add-on supplies the days (India's holidays read online, the Kannada panchanga worked out on the
+ * TV); the launcher itself never goes online. Drawn on one canvas: no child views to lay out.
+ *
+ * Up from a tile below it focuses it (MainActivity); it takes focus no other way, so the focus finder never lands
+ * on it. OK starts picking a date: the arrows move a day or a week, Channel/Page Up and Down or Rewind and Fast
+ * forward a month, and the line shows the picked day's events. Back, or Down when not picking, returns to the tile;
+ * Up goes to the top bar.
  */
 public final class CalendarCard extends View {
     static final Uri URI = Uri.parse("content://io.github.sumyabazar1.weather.home/calendar");
-    static final int PUBLIC = 0, FESTIVAL = 1, MOON = 2;
+    static final int PUBLIC = 0, FESTIVAL = 1, MOON = 2, LUNAR = 3;
     private static final int[] DOT = {0xFFFF5252, 0xFFFFB300, 0xFF81D4FA};
+
+    /** What the launcher does when focus leaves, and how it asks for another month's days. */
+    interface Host {
+        void calendarUp();
+        void calendarDown();
+        void calendarMonth(YearMonth month);
+    }
 
     /** One marked day from the add-on. */
     static final class Mark {
@@ -42,21 +59,26 @@ public final class CalendarCard extends View {
         }
     }
 
-    /** What the add-on returned: the lunar month line and the marked days by yyyyMMdd. */
+    /** One month's answer from the add-on: marked days and lunar months by yyyyMMdd. */
     static final class Days {
-        String lunar = "";
+        final YearMonth month;
         final TreeMap<Integer, List<Mark>> marks = new TreeMap<>();
+        final TreeMap<Integer, String> lunar = new TreeMap<>();
+
+        Days(YearMonth month) {
+            this.month = month;
+        }
     }
 
     /** Off the main thread. Null without the add-on, or with one too old to know the calendar. */
     static Days read(Context context, YearMonth month) {
         try (Cursor c = context.getContentResolver().query(URI, null, month.toString(), null, null)) {
             if (c == null || c.getColumnIndex("date") < 0) return null;
-            Days days = new Days();
+            Days days = new Days(month);
             while (c.moveToNext()) {
-                int date = c.getInt(0);
-                if (date == 0) days.lunar = c.getString(2);
-                else days.marks.computeIfAbsent(date, d -> new ArrayList<>()).add(new Mark(c.getInt(1), c.getString(2)));
+                int date = c.getInt(0), kind = c.getInt(1);
+                if (kind == LUNAR) days.lunar.put(date, c.getString(2));
+                else if (kind >= 0) days.marks.computeIfAbsent(date, d -> new ArrayList<>()).add(new Mark(kind, c.getString(2)));
             }
             return days;
         } catch (RuntimeException e) {
@@ -66,22 +88,135 @@ public final class CalendarCard extends View {
 
     private final float dp;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint line = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
+    private Host host;
     private Days days;
     private LocalDate today = LocalDate.now();
+    /** The month on screen, and the picked day while picking (null otherwise). */
+    private YearMonth shown = YearMonth.now();
+    private LocalDate picked;
     private int backgroundAlpha;
 
     public CalendarCard(Context context, AttributeSet attrs) {
         super(context, attrs);
         dp = getResources().getDisplayMetrics().density;
-        text.setTextAlign(Paint.Align.CENTER);
+        setFocusable(false);
     }
 
+    void setHost(Host host) {
+        this.host = host;
+    }
+
+    YearMonth shownMonth() {
+        return shown;
+    }
+
+    /** New days from the add-on; ignored when they are for a month no longer on screen. */
     void show(Days days, int backgroundPercent) {
+        backgroundAlpha = Math.round(backgroundPercent * 2.55f);
+        if (!days.month.equals(shown)) return;
         this.days = days;
         today = LocalDate.now();
-        backgroundAlpha = Math.round(backgroundPercent * 2.55f);
         invalidate();
+    }
+
+    /** Up from a tile below: focusable for as long as it holds the focus. */
+    void take() {
+        setFocusable(true);
+        requestFocus();
+        playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+    }
+
+    @Override
+    protected void onFocusChanged(boolean gained, int direction, Rect previous) {
+        super.onFocusChanged(gained, direction, previous);
+        if (!gained) {
+            setFocusable(false);
+            picked = null;
+            showMonth(YearMonth.from(LocalDate.now()));
+        }
+        invalidate();
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (host == null) return super.onKeyDown(keyCode, event);
+        int month = monthStep(keyCode);
+        if (picked == null) {
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    pick(shown.equals(YearMonth.from(today)) ? today : shown.atDay(1));
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    host.calendarUp();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    host.calendarDown();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_BACK:
+                    return true;   // nothing focusable beside it; Back acts on release
+                default:
+                    if (month != 0) pick((shown.equals(YearMonth.from(today)) ? today : shown.atDay(1)).plusMonths(month));
+                    return month != 0 || super.onKeyDown(keyCode, event);
+            }
+        }
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: pick(picked.minusDays(1)); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: pick(picked.plusDays(1)); return true;
+            case KeyEvent.KEYCODE_DPAD_UP: pick(picked.minusWeeks(1)); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: pick(picked.plusWeeks(1)); return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_BACK:
+                return true;
+            default:
+                if (month != 0) pick(picked.plusMonths(month));
+                return month != 0 || super.onKeyDown(keyCode, event);
+        }
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (host != null && keyCode == KeyEvent.KEYCODE_BACK) {
+            if (!event.isCanceled()) host.calendarDown();
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
+    }
+
+    private static int monthStep(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_CHANNEL_UP:
+            case KeyEvent.KEYCODE_PAGE_DOWN:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                return 1;
+            case KeyEvent.KEYCODE_CHANNEL_DOWN:
+            case KeyEvent.KEYCODE_PAGE_UP:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                return -1;
+            default:
+                return 0;
+        }
+    }
+
+    private void pick(LocalDate date) {
+        picked = date;
+        showMonth(YearMonth.from(date));
+        playSoundEffect(SoundEffectConstants.CLICK);
+        invalidate();
+    }
+
+    private void showMonth(YearMonth month) {
+        if (month.equals(shown)) return;
+        shown = month;
+        days = null;   // until the add-on answers: the grid without dots
+        if (host != null) host.calendarMonth(month);
     }
 
     private static final float W = 196, H = 176;
@@ -93,24 +228,35 @@ public final class CalendarCard extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (days == null) return;
-        if (backgroundAlpha > 0) {
-            fill.setColor(Color.argb(backgroundAlpha, 0, 0, 0));
-            box.set(0, 0, getWidth(), getHeight());
+        boolean focused = isFocused();
+        int alpha = focused ? Math.max(backgroundAlpha, 110) : backgroundAlpha;
+        box.set(dp, dp, getWidth() - dp, getHeight() - dp);
+        if (alpha > 0) {
+            fill.setStyle(Paint.Style.FILL);
+            fill.setColor(Color.argb(alpha, 0, 0, 0));
             canvas.drawRoundRect(box, 14 * dp, 14 * dp, fill);
         }
+        if (focused) {
+            fill.setStyle(Paint.Style.STROKE);
+            fill.setStrokeWidth(2 * dp);
+            fill.setColor(0xE6FFFFFF);
+            canvas.drawRoundRect(box, 14 * dp, 14 * dp, fill);
+            fill.setStyle(Paint.Style.FILL);
+        }
         float pad = 8 * dp, cell = (getWidth() - 2 * pad) / 7f;
-        YearMonth month = YearMonth.from(today);
 
         text.setTextAlign(Paint.Align.LEFT);
         text.setTypeface(Typeface.DEFAULT_BOLD);
         text.setTextSize(13 * dp);
         text.setColor(Color.WHITE);
-        canvas.drawText(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())), pad, pad + 12 * dp, text);
+        canvas.drawText(shown.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())), pad, pad + 12 * dp, text);
         text.setTypeface(Typeface.DEFAULT);
-        text.setTextSize(10.5f * dp);
-        text.setColor(0xFFFFD54F);
-        canvas.drawText(days.lunar, pad, pad + 27 * dp, text);
+        String lunar = lunarFor(picked != null ? picked : shown.equals(YearMonth.from(today)) ? today : shown.atDay(1));
+        if (lunar != null) {
+            text.setTextSize(10.5f * dp);
+            text.setColor(0xFFFFD54F);
+            canvas.drawText(lunar, pad, pad + 27 * dp, text);
+        }
 
         text.setTextAlign(Paint.Align.CENTER);
         float y = pad + 42 * dp;
@@ -121,15 +267,24 @@ public final class CalendarCard extends View {
             canvas.drawText(initials[i], pad + cell * (i + 0.5f), y, text);
         }
 
-        int lead = month.atDay(1).getDayOfWeek().getValue() % 7;   // Sunday first, as Indian calendars print it
+        int lead = shown.atDay(1).getDayOfWeek().getValue() % 7;   // Sunday first, as Indian calendars print it
         float row = 16 * dp;
         text.setTextSize(10.5f * dp);
-        for (int d = 1; d <= month.lengthOfMonth(); d++) {
+        for (int d = 1; d <= shown.lengthOfMonth(); d++) {
+            LocalDate date = shown.atDay(d);
             int slot = lead + d - 1;
             float cx = pad + cell * (slot % 7 + 0.5f), cy = y + row * (slot / 7 + 1);
-            List<Mark> marks = days.marks.get(key(month.atDay(d)));
+            List<Mark> marks = days == null ? null : days.marks.get(key(date));
             boolean holiday = slot % 7 == 0 || has(marks, PUBLIC);
-            if (d == today.getDayOfMonth()) {
+            if (date.equals(picked)) {
+                fill.setStyle(Paint.Style.STROKE);
+                fill.setStrokeWidth(1.5f * dp);
+                fill.setColor(0xFFFFD54F);
+                box.set(cx - cell / 2 + dp, cy - 12 * dp, cx + cell / 2 - dp, cy + 6.5f * dp);
+                canvas.drawRoundRect(box, 4 * dp, 4 * dp, fill);
+                fill.setStyle(Paint.Style.FILL);
+            }
+            if (date.equals(today)) {
                 fill.setColor(Color.WHITE);
                 canvas.drawCircle(cx, cy - 3.5f * dp, 7.5f * dp, fill);
                 text.setColor(0xFF111111);
@@ -146,30 +301,45 @@ public final class CalendarCard extends View {
             }
         }
 
-        String next = nextLine();
-        if (next != null) {
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(10.5f * dp);
-            text.setColor(0xE6FFFFFF);
-            float width = getWidth() - 2 * pad;
-            canvas.drawText(TextUtils.ellipsize(next, new android.text.TextPaint(text), width, TextUtils.TruncateAt.END)
-                    .toString(), pad, getHeight() - pad, text);
+        String bottom = picked != null ? dayLine(picked) : shown.equals(YearMonth.from(today)) ? nextLine() : null;
+        if (bottom != null) {
+            line.set(text);
+            line.setTextAlign(Paint.Align.LEFT);
+            line.setColor(picked != null ? 0xFFFFD54F : 0xE6FFFFFF);
+            canvas.drawText(TextUtils.ellipsize(bottom, line, getWidth() - 2 * pad, TextUtils.TruncateAt.END).toString(),
+                    pad, getHeight() - pad, line);
         }
+    }
+
+    private String lunarFor(LocalDate date) {
+        Map.Entry<Integer, String> e = days == null ? null : days.lunar.floorEntry(key(date));
+        return e == null ? null : e.getValue();
+    }
+
+    /** "Thu 24 · ಹುಣ್ಣಿಮೆ, Christmas Eve", or "Thu 24 · No events": the picked day. */
+    private String dayLine(LocalDate date) {
+        List<Mark> marks = days == null ? null : days.marks.get(key(date));
+        String names = marks == null ? getContext().getString(R.string.calendar_no_events) : names(marks);
+        return date.format(DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())) + " · " + names;
     }
 
     /** "Today · Christmas" or "Sat 5 · ಏಕಾದಶಿ": the first marked day from today on. */
     private String nextLine() {
-        java.util.Map.Entry<Integer, List<Mark>> e = days.marks.ceilingEntry(key(today));
+        Map.Entry<Integer, List<Mark>> e = days == null ? null : days.marks.ceilingEntry(key(today));
         if (e == null) return null;
         LocalDate date = LocalDate.of(e.getKey() / 10000, e.getKey() / 100 % 100, e.getKey() % 100);
+        String when = date.equals(today) ? getContext().getString(R.string.calendar_today)
+                : date.format(DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()));
+        return when + " · " + names(e.getValue());
+    }
+
+    private static String names(List<Mark> marks) {
         StringBuilder names = new StringBuilder();
-        for (Mark m : e.getValue()) {
+        for (Mark m : marks) {
             if (names.length() > 0) names.append(", ");
             names.append(m.name);
         }
-        String when = date.equals(today) ? getContext().getString(R.string.calendar_today)
-                : date.format(DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()));
-        return when + " · " + names;
+        return names.toString();
     }
 
     private static boolean has(List<Mark> marks, int kind) {

@@ -110,6 +110,7 @@
     <string name="calendar_opacity_description" translatable="false">How dark the box behind the calendar is. 0 percent is fully transparent.</string>
     <string name="calendar_needs" translatable="false">Turn on Calendar first</string>
     <string name="calendar_today" translatable="false">Today</string>
+    <string name="calendar_no_events" translatable="false">No events</string>
     <string name="weather_animation_label" translatable="false">Animated weather</string>
     <string name="weather_animation_description" translatable="false">Light effects on the weather cards that match each city\'s weather: a sun glow, twinkling stars, drifting clouds, rain, snow, lightning or mist. They run only while the cards are on Home. Turn them off if Home ever feels slow.</string>
     <string name="weather2_city_label" translatable="false">Second card city</string>
