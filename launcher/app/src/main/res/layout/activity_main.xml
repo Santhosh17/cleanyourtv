@@ -75,6 +75,16 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <!-- The small month calendar (CalendarCard), above the dock app's name, placed and shown with the weather. -->
+    <com.gathin.tvhome.CalendarCard
+        android:id="@+id/calendarCard"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="64dp"
+        android:alpha="0"
+        android:visibility="gone" />
+
     <!-- Weather cards from the Weather add-on (WeatherNow): the main city, then the second one, right of the dock
          app's name with their bottoms level with it, placed in code. Hidden with the name; a card without a city
          is gone. -->

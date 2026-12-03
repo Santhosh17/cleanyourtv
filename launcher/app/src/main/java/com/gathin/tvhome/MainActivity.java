@@ -429,6 +429,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         public void run() {
             updateGreeting();
             refreshWeather();
+            refreshCalendar();
             wallpaperPlayer.update();
             handler.postDelayed(this, MINUTE_MS);
         }
@@ -505,8 +506,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroName = findViewById(R.id.heroName);
         hero = findViewById(R.id.hero);
         weatherNow = findViewById(R.id.weatherNow);
+        calendarCard = findViewById(R.id.calendarCard);
         SharedPreferences weatherChoices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         weatherAnimation = weatherChoices.getBoolean(LauncherSettingsActivity.WEATHER_ANIMATION_KEY, true);
+        calendarOn = weatherChoices.getBoolean(LauncherSettingsActivity.CALENDAR_KEY, true);
+        calendarOpacity = weatherChoices.getInt(LauncherSettingsActivity.CALENDAR_OPACITY_KEY, 0);
         dimOthers = weatherChoices.getBoolean(LauncherSettingsActivity.DIM_OTHERS_KEY, true);
         dimmed = weatherChoices.getInt(LauncherSettingsActivity.DIM_LEVEL_KEY, LauncherSettingsActivity.DIM_LEVEL_DEFAULT) / 100f;
         boolean weatherCards = weatherChoices.getBoolean(LauncherSettingsActivity.WEATHER_CARDS_KEY, true);
@@ -1214,6 +1218,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openLiveTvAfterBoot()) return;
         updateGreeting();
         refreshWeather();
+        refreshCalendar();
         if (showStats) refreshCountry(false);
         // Back from an app opened from its tile, focus is still on that tile, so the cinematic "Last opened" line kept
         // the time from before this launch ("2 days ago" right after opening it). Refresh it.
@@ -1294,6 +1299,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             heroShown = false;
             hero.setAlpha(0f);
             weatherNow.setAlpha(0f);
+            calendarCard.setAlpha(0f);
             animateWeather(false);
             ambient.setAlpha(0f);
             heroArt.animate().cancel();
@@ -2321,6 +2327,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.setAlpha(0f);
         weatherNow.animate().cancel();
         weatherNow.setAlpha(0f);
+        calendarCard.setAlpha(0f);
         animateWeather(false);
         heroArt.animate().cancel();
         heroArt.setAlpha(0f);
@@ -2365,6 +2372,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         weatherNow.animate().cancel();
         weatherNow.setAlpha(0f);
+        calendarCard.setAlpha(0f);
         animateWeather(false);
     }
 
@@ -2551,12 +2559,82 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** Just above the dock (lower than the dock app's name, to keep clear of the pills), shown with it ({@code show}). */
     private void placeWeather(boolean show) {
+        placeWeatherCards(show);
+        placeCalendar(show);   // after the cards: it fits the gap they leave
+    }
+
+    private void placeWeatherCards(boolean show) {
         if (!hasWeather || lastDockTop < 0) return;
-        weatherNow.setY(lastDockTop - 20 * density - weatherNow.getHeight());
+        float bottom = lastDockTop - 20 * density;
+        // Fewer columns mean bigger tiles and a higher dock: shrink the cards (from their bottom right) to stay
+        // below the pills instead of running into them.
+        View pill = findViewById(R.id.btnSettings);
+        float scale = 1f;
+        if (pill.getHeight() > 0 && weatherNow.getHeight() > 0) {
+            Rect r = new Rect(0, 0, pill.getWidth(), pill.getHeight());
+            root.offsetDescendantRectToMyCoords(pill, r);
+            scale = Math.min(1f, (bottom - r.bottom - 16 * density) / weatherNow.getHeight());
+        }
+        weatherNow.setPivotX(weatherNow.getWidth());
+        weatherNow.setPivotY(weatherNow.getHeight());
+        weatherNow.setScaleX(scale);
+        weatherNow.setScaleY(scale);
+        weatherNow.setY(bottom - weatherNow.getHeight());
         if (show) {
             weatherNow.setAlpha(1f);
             animateWeather(true);
         }
+    }
+
+    private CalendarCard calendarCard;
+    /** Launcher settings > Weather > Calendar, and its background opacity (percent). */
+    private boolean calendarOn = true;
+    private int calendarOpacity;
+    private CalendarCard.Days calendarDays;
+    /** The day the calendar was last read for, and when (elapsed ms): read again each new day or every 6 hours. */
+    private java.time.LocalDate calendarFor;
+    private long calendarReadAt;
+
+    /** Asks the Weather add-on for this month's marked days, off the main thread. */
+    private void refreshCalendar() {
+        if (!calendarOn) return;
+        java.time.LocalDate today = java.time.LocalDate.now();
+        long now = SystemClock.elapsedRealtime();
+        if (today.equals(calendarFor) && now - calendarReadAt < 6 * 60 * MINUTE_MS) return;
+        calendarFor = today;
+        calendarReadAt = now;
+        new Thread(() -> {
+            CalendarCard.Days days = CalendarCard.read(getApplicationContext(), java.time.YearMonth.from(today));
+            handler.post(() -> {
+                if (isDestroyed()) return;
+                calendarDays = days;
+                calendarCard.setVisibility(days != null ? View.VISIBLE : View.GONE);
+                if (days != null) {
+                    calendarCard.show(days, calendarOpacity);
+                    calendarCard.post(() -> placeCalendar(heroShown));
+                }
+            });
+        }, "calendar").start();
+    }
+
+    /** Just above the dock app's name, shrunk (from its bottom left) to stay below the clock's date. */
+    private void placeCalendar(boolean show) {
+        if (calendarDays == null || lastDockTop < 0 || calendarCard.getHeight() == 0) return;
+        float bottom = lastDockTop - 40 * density - hero.getHeight() - 8 * density;
+        View date = findViewById(R.id.date);
+        Rect r = new Rect(0, 0, date.getWidth(), date.getHeight());
+        root.offsetDescendantRectToMyCoords(date, r);
+        float scale = Math.min(1f, (bottom - r.bottom - 12 * density) / calendarCard.getHeight());
+        if (hasWeather) {   // and left of the weather cards, which shrink from their right edge
+            float cardsLeft = weatherNow.getX() + weatherNow.getWidth() * (1 - weatherNow.getScaleX());
+            scale = Math.min(scale, (cardsLeft - calendarCard.getLeft() - 16 * density) / calendarCard.getWidth());
+        }
+        calendarCard.setPivotX(0);
+        calendarCard.setPivotY(calendarCard.getHeight());
+        calendarCard.setScaleX(scale);
+        calendarCard.setScaleY(scale);
+        calendarCard.setY(bottom - calendarCard.getHeight());
+        if (show) calendarCard.setAlpha(1f);
     }
 
     /** weather_animation (Launcher settings): the cards' weather effects, run only while the cards are on screen. */

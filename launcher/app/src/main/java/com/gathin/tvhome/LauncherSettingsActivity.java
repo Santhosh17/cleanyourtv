@@ -40,6 +40,9 @@ public final class LauncherSettingsActivity extends Activity {
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
     /** The weather cards' animated effects (rain, snow, clouds, stars...); on unless switched off here. */
     static final String WEATHER_ANIMATION_KEY = "weather_animation";
+    /** The small calendar (CalendarCard), on unless switched off here, and its background opacity in percent. */
+    static final String CALENDAR_KEY = "calendar", CALENDAR_OPACITY_KEY = "calendar_opacity";
+    private static final int[] CALENDAR_OPACITIES = {0, 20, 40, 60, 80};
     /** Tiles around the focused one dimmed (MainActivity.dimTiles); on unless switched off here. */
     static final String DIM_OTHERS_KEY = "dim_others";
     /** How bright the other tiles stay while dimmed, in percent (MainActivity.dimTiles); 70 unless chosen here. */
@@ -169,6 +172,14 @@ public final class LauncherSettingsActivity extends Activity {
             Item weatherFx = onOff(R.drawable.ic_motion, R.string.weather_animation_label, R.string.weather_animation_description,
                     WEATHER_ANIMATION_KEY);
             needs(weatherFx, cardsOn, R.string.weather_needs_cards);
+            onOff(R.drawable.ic_calendar, R.string.calendar_label, R.string.calendar_description, CALENDAR_KEY);
+            List<String> opacities = new ArrayList<>();
+            for (int o : CALENDAR_OPACITIES) opacities.add(o + "%");
+            Item opacity = choice(R.drawable.ic_opacity, R.string.calendar_opacity_label, () -> opacities,
+                    () -> indexOf(CALENDAR_OPACITIES, choices.getInt(CALENDAR_OPACITY_KEY, 0)),
+                    i -> choices.edit().putInt(CALENDAR_OPACITY_KEY, CALENDAR_OPACITIES[i]).apply());
+            opacity.description = getString(R.string.calendar_opacity_description);
+            needs(opacity, () -> choices.getBoolean(CALENDAR_KEY, true), R.string.calendar_needs);
         }
 
         header(R.string.settings_section_look, R.drawable.ic_picture);

@@ -31,6 +31,7 @@ public final class HomeProvider extends ContentProvider {
     @Override
     public synchronized Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
         if ("country".equals(uri.getLastPathSegment())) return country(selection);
+        if ("calendar".equals(uri.getLastPathSegment())) return calendar(selection);
         MatrixCursor out = new MatrixCursor(COLUMNS);
         boolean second = "now2".equals(uri.getLastPathSegment());
         SharedPreferences place = getContext().getSharedPreferences(second ? "place2" : "place", 0);
@@ -142,6 +143,56 @@ public final class HomeProvider extends ContentProvider {
             }
         }
         out.addRow(new Object[]{code});
+        return out;
+    }
+
+    /**
+     * content://io.github.sumyabazar1.weather.home/calendar with the selection "yyyy-MM": that month and the 45 days
+     * after it as rows of date (yyyyMMdd), kind (0 public holiday, 1 festival or observance, 2 Kannada panchanga day:
+     * Amavasya, Hunnime, Ekadashi) and name, in date order; first a row with date 0 and today's lunar month and
+     * samvatsara. Holidays are read online at most weekly (Holidays) and kept; the panchanga is worked out here, for
+     * sunrise at the weather city (Bengaluru before one is picked).
+     */
+    private Cursor calendar(String selection) {
+        MatrixCursor out = new MatrixCursor(new String[]{"date", "kind", "name"});
+        java.time.LocalDate first;
+        try {
+            first = java.time.YearMonth.parse(selection).atDay(1);
+        } catch (Exception e) {
+            first = java.time.LocalDate.now().withDayOfMonth(1);
+        }
+        java.time.LocalDate last = first.plusMonths(1).plusDays(45);
+        SharedPreferences h = getContext().getSharedPreferences("holidays", 0);
+        if (System.currentTimeMillis() - h.getLong("at", 0) > Holidays.REFRESH_MS) {
+            try {
+                java.util.List<String> lines = Holidays.parse(Holidays.fetch());
+                if (!lines.isEmpty()) {
+                    h.edit().putString("list", android.text.TextUtils.join("\n", lines))
+                            .putLong("at", System.currentTimeMillis()).apply();
+                }
+            } catch (Exception e) {
+                // offline: keep the last list, try again next time
+            }
+        }
+        SharedPreferences place = getContext().getSharedPreferences("place", 0);
+        double lat = place.contains("name") ? Double.longBitsToDouble(place.getLong("lat", 0)) : 12.97;
+        double lon = place.contains("name") ? Double.longBitsToDouble(place.getLong("lon", 0)) : 77.59;
+        Kannada k = new Kannada(lat, lon, java.time.ZoneId.systemDefault());
+        out.addRow(new Object[]{0, -1, k.month(java.time.LocalDate.now())});
+        java.util.TreeMap<String, java.util.List<Object[]>> rows = new java.util.TreeMap<>();
+        String from = first.toString().replace("-", ""), to = last.toString().replace("-", "");
+        for (String line : h.getString("list", "").split("\n")) {
+            String[] p = line.split("\\|", 3);
+            if (p.length < 3 || p[0].compareTo(from) < 0 || p[0].compareTo(to) > 0) continue;
+            rows.computeIfAbsent(p[0], d -> new java.util.ArrayList<>())
+                    .add(new Object[]{Integer.parseInt(p[0]), "P".equals(p[1]) ? 0 : 1, p[2]});
+        }
+        for (java.time.LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
+            String name = k.day(d);
+            String key = d.toString().replace("-", "");
+            if (name != null) rows.computeIfAbsent(key, x -> new java.util.ArrayList<>()).add(new Object[]{Integer.parseInt(key), 2, name});
+        }
+        for (java.util.List<Object[]> day : rows.values()) for (Object[] row : day) out.addRow(row);
         return out;
     }
 
