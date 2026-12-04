@@ -118,9 +118,12 @@ public final class CalendarCard extends View {
     /** New days from the add-on; ignored when they are for a month no longer on screen. */
     void show(Days days, int backgroundPercent) {
         backgroundAlpha = Math.round(backgroundPercent * 2.55f);
+        today = LocalDate.now();
+        // Not picking: back to this month. At power-on the clock can read an old date (March 2026 on the 55U6K)
+        // until it syncs, and the card would otherwise stay on that month.
+        if (picked == null && !isFocused()) shown = YearMonth.from(today);
         if (!days.month.equals(shown)) return;
         this.days = days;
-        today = LocalDate.now();
         invalidate();
     }
 
