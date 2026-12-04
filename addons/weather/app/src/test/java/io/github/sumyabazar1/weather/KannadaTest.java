@@ -67,11 +67,13 @@ public class KannadaTest {
     @Test
     public void panchangaLinesForDeepavali2024() {
         String[] lines = mysuru.panchanga(LocalDate.of(2024, 11, 1)).split("\n");
-        assertEquals(4, lines.length);
+        assertEquals(5, lines.length);
         assertTrue(lines[0].startsWith(Kannada.AMAVASYA + " · "));
-        // Friday's Rahu kala is the fourth eighth of the day, from about 10:30 in Mysuru then.
-        assertTrue(lines[2].startsWith("ರಾಹುಕಾಲ 10:"));
-        assertTrue(lines[3].startsWith("ಗುಳಿಕ "));
+        // Friday's Rahu kala is the fourth eighth of the day, from about 10:30 in Mysuru then, so across noon.
+        assertTrue(lines[2], lines[2].matches("ರಾಹುಕಾಲ 10:\\d\\d am–12:\\d\\d pm"));
+        // Gulika is the second eighth, all morning: am once. Yamaganda the seventh, all afternoon: pm once.
+        assertTrue(lines[3], lines[3].matches("ಗುಳಿಕ \\d:\\d\\d–\\d:\\d\\d am"));
+        assertTrue(lines[4], lines[4].matches("ಯಮಗಂಡ \\d:\\d\\d–\\d:\\d\\d pm"));
     }
 
     @Test

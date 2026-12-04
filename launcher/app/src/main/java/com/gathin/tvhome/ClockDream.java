@@ -26,9 +26,9 @@ public class ClockDream extends DreamService {
         setContentView(R.layout.dream_clock);
         if (getResources().getBoolean(R.bool.world_clock)) showWorldClocks();
         ClockFormat.apply(getWindow().getDecorView(), Config.load(this).clockFormat);
+        showCalendar();   // before the scene: its space is kept from the first layout, so the first spot fits it
         scene = new ClockScene(getWindow().getDecorView());
         scene.useHomeWallpaper(this);
-        showCalendar();
     }
 
     /** Home's calendar beside the clock (Launcher settings > Screensaver > Calendar), its days read off the main thread. */
@@ -36,12 +36,14 @@ public class ClockDream extends DreamService {
         android.content.SharedPreferences prefs = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         if (!prefs.getBoolean(LauncherSettingsActivity.DREAM_CALENDAR_KEY, true) || !WeatherNow.installed(this)) return;
         CalendarCard card = findViewById(R.id.dreamCalendar);
+        card.setVisibility(android.view.View.INVISIBLE);   // its place, empty until its days arrive
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         new Thread(() -> {
             CalendarCard.Days days = CalendarCard.read(getApplicationContext(), java.time.YearMonth.now());
             main.post(() -> {
-                if (days == null || card.getWindowToken() == null) return;
-                card.setVisibility(android.view.View.VISIBLE);
+                if (card.getWindowToken() == null) return;
+                card.setVisibility(days == null ? android.view.View.GONE : android.view.View.VISIBLE);
+                if (days == null) return;
                 card.show(days, prefs.getInt(LauncherSettingsActivity.CALENDAR_OPACITY_KEY, 0));
             });
         }, "dream-calendar").start();

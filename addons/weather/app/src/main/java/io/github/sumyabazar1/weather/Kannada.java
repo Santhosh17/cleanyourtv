@@ -148,7 +148,7 @@ final class Kannada {
 
     /**
      * The day's panchanga as printed, one line each: the tithi and nakshatra at sunrise with the time each ends ("+1"
-     * past midnight), Rahu kala, then Gulika and Yamaganda (sunrise and sunset are on the weather card). Times are 24-hour, at the TV's zone.
+     * past midnight), Rahu kala, Gulika and Yamaganda (sunrise and sunset are on the weather card). Times are 12-hour, at the TV's zone.
      */
     String panchanga(LocalDate date) {
         long[] riseSet = Astro.sunriseSunset(date, lat, lon, zone);
@@ -163,7 +163,8 @@ final class Kannada {
         return tithiName(tithi) + " · " + until(tithiEnd, date) + "\n"
                 + NAKSHATRA[star] + " · " + until(starEnd, date) + "\n"
                 + "ರಾಹುಕಾಲ " + window(rise, eighth, RAHU[weekday]) + "\n"
-                + "ಗುಳಿಕ " + window(rise, eighth, GULIKA[weekday]) + " · ಯಮಗಂಡ " + window(rise, eighth, YAMA[weekday]);
+                + "ಗುಳಿಕ " + window(rise, eighth, GULIKA[weekday]) + "\n"
+                + "ಯಮಗಂಡ " + window(rise, eighth, YAMA[weekday]);
     }
 
     private String until(long millis, LocalDate date) {
@@ -172,13 +173,17 @@ final class Kannada {
         return time(millis) + (days > 0 ? " +" + days : "") + " ವರೆಗೆ";
     }
 
+    /** "3:05–4:31 pm", or "11:30 am–12:56 pm" across noon. */
     private String window(long rise, long eighth, int part) {
-        return time(rise + eighth * (part - 1)) + "–" + time(rise + eighth * part);
+        String from = time(rise + eighth * (part - 1)), to = time(rise + eighth * part);
+        String half = from.substring(from.length() - 2);
+        return (to.endsWith(half) ? from.substring(0, from.length() - 3) : from) + "–" + to;
     }
 
+    /** 12-hour time with am or pm ("3:05 pm"), at the TV's zone. */
     private String time(long millis) {
         return java.time.Instant.ofEpochMilli(millis).atZone(zone).toLocalTime()
-                .format(java.time.format.DateTimeFormatter.ofPattern("H:mm"));
+                .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH)).toLowerCase(java.util.Locale.ENGLISH);
     }
 
     /** "ಮಾರ್ಗಶಿರ · ಪರಾಭವ": the lunar month running at the date's sunrise and its samvatsara. */

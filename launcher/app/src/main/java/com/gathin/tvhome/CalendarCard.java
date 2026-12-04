@@ -64,7 +64,7 @@ public final class CalendarCard extends View {
         final YearMonth month;
         final TreeMap<Integer, List<Mark>> marks = new TreeMap<>();
         final TreeMap<Integer, String> lunar = new TreeMap<>();
-        /** The day's panchanga lines (tithi, nakshatra, Rahu kala, Gulika and Yamaganda). */
+        /** The day's panchanga lines (tithi, nakshatra, Rahu kala, Gulika, Yamaganda). */
         final TreeMap<Integer, String[]> panchanga = new TreeMap<>();
 
         Days(YearMonth month) {
@@ -347,9 +347,9 @@ public final class CalendarCard extends View {
         }
     }
 
-    /** The first {@code n} lines by importance (tithi, nakshatra, Rahu kala, Gulika), in their own order. */
+    /** The first {@code n} lines by importance (tithi, nakshatra, Rahu kala, Gulika, Yamaganda), in their own order. */
     static String[] keep(String[] lines, int n) {
-        int[] priority = {0, 1, 2, 3};
+        int[] priority = {0, 1, 2, 3, 4};
         boolean[] kept = new boolean[lines.length];
         for (int i = 0; i < n && i < priority.length; i++) if (priority[i] < lines.length) kept[priority[i]] = true;
         List<String> out = new ArrayList<>();
