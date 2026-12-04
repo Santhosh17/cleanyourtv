@@ -39,6 +39,8 @@ final class WeatherNow {
     final long updated;
     /** The next days, tomorrow first: {weekday 1 = Monday, WMO code, high, low, rain chance % or -1}. */
     final java.util.List<int[]> days = new java.util.ArrayList<>();
+    /** The next six hours: {minute of the day at the place, WMO code, 1 by day, temperature}. */
+    final java.util.List<int[]> hours = new java.util.ArrayList<>();
 
     private WeatherNow(Cursor c) {
         city = string(c, "city");
@@ -77,6 +79,19 @@ final class WeatherNow {
                 next2h[i] = Double.parseDouble(qs[i]);
             } catch (NumberFormatException ignored) {
                 // a malformed slot counts as dry
+            }
+        }
+        String hs = string(c, "hours");
+        if (hs != null) {
+            for (String part : hs.split(";")) {
+                String[] p = part.split(",");
+                if (p.length < 4) continue;
+                try {
+                    hours.add(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]),
+                            Integer.parseInt(p[3])});
+                } catch (NumberFormatException ignored) {
+                    // a malformed hour is left out
+                }
             }
         }
         String d = string(c, "days");
@@ -136,14 +151,33 @@ final class WeatherNow {
         return (code >= 51 && code <= 67) || (code >= 80 && code <= 82);
     }
 
-    /** "☔ Rain today", "⛈ Storms tomorrow"..., or null: storms first, then rain, today before tomorrow. */
+    /**
+     * "☔ Rain today", "⛈ Storms tomorrow"..., or null: storms first, then rain, today before tomorrow. A rainy day code
+     * alone is not enough: a model can type a day with a trace of drizzle as rain while giving it 0% and no amount,
+     * and "Rain today" beside "💧 0%" read as a contradiction.
+     */
     String warning() {
-        int tomorrow = days.isEmpty() ? -1 : days.get(0)[1];
+        int tomorrow = days.isEmpty() ? -1 : days.get(0)[1], tomorrowChance = days.isEmpty() ? -1 : days.get(0)[4];
         if (todayCode >= 95) return "\u26C8\uFE0F Storms today";
-        if (rain(todayCode)) return "\u2614 Rain today";
+        if (rainLikely(todayCode, rainChance, rainMm)) return "\u2614 Rain today";
         if (tomorrow >= 95) return "\u26C8\uFE0F Storms tomorrow";
-        if (rain(tomorrow)) return "\u2614 Rain tomorrow";
+        if (rainLikely(tomorrow, tomorrowChance, -1)) return "\u2614 Rain tomorrow";
         return null;
+    }
+
+    /** "3pm", "3:30pm" or, on a 24-hour clock, "15:30", from the minute of the day. */
+    static String hourLabel(int minuteOfDay, boolean clock24) {
+        int h = minuteOfDay / 60 % 24, m = minuteOfDay % 60;
+        if (clock24) return String.format(java.util.Locale.ROOT, "%02d:%02d", h, m);
+        return (h % 12 == 0 ? 12 : h % 12) + (m == 0 ? "" : String.format(java.util.Locale.ROOT, ":%02d", m))
+                + (h < 12 ? "am" : "pm");
+    }
+
+    /** A rain code with a 30% chance or 0.1 mm or more; with neither known (-1), the code alone. */
+    static boolean rainLikely(int code, int chance, double mm) {
+        if (!rain(code)) return false;
+        if (chance < 0 && mm < 0) return true;
+        return chance >= 30 || mm >= 0.1;
     }
 
     /** 0.1 mm in 15 minutes: the least that counts as rain on the timeline. */

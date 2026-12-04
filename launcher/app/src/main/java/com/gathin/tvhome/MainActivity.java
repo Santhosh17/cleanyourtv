@@ -2506,6 +2506,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         WeatherSkyDrawable sky = new WeatherSkyDrawable(w.code, w.day, density, weatherAnimation);
         card.setBackground(sky);
         if (heroShown && !stopped) sky.start();
+        LinearLayout hours = card.findViewById(R.id.cardHours);
+        hours.removeAllViews();
+        hours.setVisibility(w.hours.isEmpty() ? View.GONE : View.VISIBLE);
+        boolean clock24 = android.text.format.DateFormat.is24HourFormat(this);
+        for (int[] h : w.hours) {   // minute of the day, code, day, temperature
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setGravity(Gravity.CENTER_HORIZONTAL);
+            col.addView(dayText(WeatherNow.hourLabel(h[0], clock24), 10, 0xB3FFFFFF));
+            col.addView(dayText(WeatherNow.icon(h[1], h[2] == 1) + " " + getString(R.string.weather_degrees, h[3]), 12,
+                    0xFFFFFFFF));
+            hours.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
         LinearLayout days = card.findViewById(R.id.cardDays);
         days.removeAllViews();
         for (int[] d : w.days) {   // weekday, code, high, low, rain chance

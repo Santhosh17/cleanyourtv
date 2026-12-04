@@ -11,8 +11,9 @@ import java.util.List;
 
 /**
  * India's holidays and festivals from Google's public "Holidays in India" calendar: a plain iCalendar file that needs
- * no account and has nothing to do with anyone's own calendar. Read every hour while the TV is on: an inexact hourly
- * alarm that does not wake the TV (Sync), and Home's calendar query when the last read is older than that.
+ * no account and has nothing to do with anyone's own calendar. Read every hour while the TV is on: an hourly alarm
+ * that does not wake the TV (Sync, which refreshes the weather too), and Home's calendar query when the last read is
+ * older than that.
  */
 final class Holidays {
     static final String URL = "https://calendar.google.com/calendar/ical/"
@@ -44,7 +45,11 @@ final class Holidays {
                         new android.content.Intent(context, Sync.class), android.app.PendingIntent.FLAG_IMMUTABLE));
     }
 
-    /** The hourly alarm and boot: sets the alarm, and reads the list off the main thread. */
+    /**
+     * The hourly alarm and boot: sets the next alarm, reads the holidays list, and refreshes both weather readings
+     * (a query of HomeProvider fetches when its reading is older than Forecast.REFRESH_MS, 30 minutes), off the main
+     * thread. So the weather stays at most an hour old while the TV is on, even with Home not showing.
+     */
     public static final class Sync extends android.content.BroadcastReceiver {
         @Override
         public void onReceive(android.content.Context context, android.content.Intent intent) {
@@ -53,6 +58,15 @@ final class Holidays {
             new Thread(() -> {
                 try {
                     refresh(context, true);   // an inexact alarm can come a few minutes early
+                    for (String reading : new String[]{"now", "now2"}) {
+                        try (android.database.Cursor c = context.getContentResolver().query(
+                                android.net.Uri.parse("content://io.github.sumyabazar1.weather.home/" + reading),
+                                null, null, null, null)) {
+                            if (c != null) c.getCount();
+                        } catch (RuntimeException e) {
+                            // offline: the next hour tries again
+                        }
+                    }
                 } finally {
                     done.finish();
                 }

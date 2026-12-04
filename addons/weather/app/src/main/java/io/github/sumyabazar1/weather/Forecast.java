@@ -77,6 +77,9 @@ final class Forecast {
         final List<Integer> rainChance = new ArrayList<>();
         final List<Double> rainMm = new ArrayList<>();
         final List<Double> next2h = new ArrayList<>();
+        /** The next six hours after the current one: {minute of the day at the place, WMO code, 1 by day} and the °C. */
+        final List<int[]> hours = new ArrayList<>();
+        final List<Double> hourTempC = new ArrayList<>();
 
         Report(double tempC, double feelsC, int code, boolean day, List<Day> days, int aqi, int humidity, int windKmh) {
             this.tempC = tempC;
@@ -139,7 +142,8 @@ final class Forecast {
                 + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,"
                 + "wind_direction_10m"
                 + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,"
-                + "precipitation_sum&minutely_15=precipitation&forecast_minutely_15=8&timezone=auto&forecast_days="
+                + "precipitation_sum&minutely_15=precipitation&forecast_minutely_15=8"
+                + "&hourly=temperature_2m,relative_humidity_2m,weather_code,is_day&forecast_hours=9&timezone=auto&forecast_days="
                 + (forecastDays(days) + 1));
         JSONObject current = reply.getJSONObject("current");
         double temp = current.getDouble("temperature_2m");
@@ -172,6 +176,22 @@ final class Forecast {
         JSONArray rain15 = quarter == null ? null : quarter.optJSONArray("precipitation");
         if (rain15 != null) {
             for (int i = 0; i < rain15.length(); i++) report.next2h.add(rain15.isNull(i) ? 0.0 : rain15.getDouble(i));
+        }
+        JSONObject hourly = reply.optJSONObject("hourly");
+        if (hourly != null) {
+            // Only the hours that start after now (the reading's local time): forecast_hours can begin an hour early
+            // in a half-hour zone such as India's, so it asks for a few more and keeps six.
+            String now = current.optString("time", "");
+            JSONArray time = hourly.getJSONArray("time"), t = hourly.getJSONArray("temperature_2m"),
+                    rh = hourly.getJSONArray("relative_humidity_2m"), wc = hourly.getJSONArray("weather_code"),
+                    isDay = hourly.getJSONArray("is_day");
+            for (int i = 0; i < time.length() && report.hours.size() < 6; i++) {
+                if (t.isNull(i) || wc.isNull(i) || time.getString(i).compareTo(now) <= 0) continue;
+                String hhmm = time.getString(i).substring(11, 16);   // "14:30": India's hours fall on the half hour
+                report.hours.add(new int[]{Integer.parseInt(hhmm.substring(0, 2)) * 60 + Integer.parseInt(hhmm.substring(3)),
+                        snowIfCold(wc.getInt(i), t.getDouble(i), rh.optDouble(i, 100)), isDay.optInt(i, 1)});
+                report.hourTempC.add(t.getDouble(i));
+            }
         }
         return report;
     }

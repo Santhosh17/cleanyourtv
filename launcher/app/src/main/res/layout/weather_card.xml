@@ -223,6 +223,15 @@
             android:fontFamily="@string/font_medium" />
     </LinearLayout>
 
+    <!-- The next six hours: a column each (time, icon and temperature), added in code. -->
+    <LinearLayout
+        android:id="@+id/cardHours"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal"
+        android:visibility="gone" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"

@@ -25,4 +25,20 @@ public class WeatherNowTest {
         assertTrue(WeatherNow.wear(10, true, false).endsWith("☂️"));
         assertTrue(WeatherNow.wear(30, true, true).endsWith("☂️ 🧴"));
     }
+
+    @Test public void rainTodayNeedsAChanceOrAnAmount() {
+        org.junit.Assert.assertFalse(WeatherNow.rainLikely(51, 0, 0.0));    // drizzle code, 0%, no rain: say nothing
+        org.junit.Assert.assertTrue(WeatherNow.rainLikely(61, 40, 0.0));
+        org.junit.Assert.assertTrue(WeatherNow.rainLikely(61, 0, 0.3));
+        org.junit.Assert.assertTrue(WeatherNow.rainLikely(61, -1, -1));     // nothing else known: the code
+        org.junit.Assert.assertFalse(WeatherNow.rainLikely(3, 90, 5.0));    // not a rain code
+    }
+
+    @Test public void hourLabelsKeepHalfHours() {
+        org.junit.Assert.assertEquals("3pm", WeatherNow.hourLabel(15 * 60, false));
+        org.junit.Assert.assertEquals("2:30pm", WeatherNow.hourLabel(14 * 60 + 30, false));
+        org.junit.Assert.assertEquals("12am", WeatherNow.hourLabel(0, false));
+        org.junit.Assert.assertEquals("12:30pm", WeatherNow.hourLabel(12 * 60 + 30, false));
+        org.junit.Assert.assertEquals("14:30", WeatherNow.hourLabel(14 * 60 + 30, true));
+    }
 }

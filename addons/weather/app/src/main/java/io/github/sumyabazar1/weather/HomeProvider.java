@@ -14,15 +14,15 @@ import android.net.Uri;
  * Monday), the US AQI (-1 unknown), today's sunrise and sunset ("HH:mm", local to the place) and today's WMO code -
  * today's rain chance (%) and amount (mm), the next 2 hours as eight 15-minute amounts "0.0,0.4,...", and the time
  * of the reading (ms), and the temperature in both °C and °F (tempc, tempf), the UV index now (uv, -1 unknown), humidity (%),
- * wind (km/h) and the direction it blows from (degrees, -1 unknown), and feels-like in °C (feelsc) - or no row before a city is picked. The seven days carry ",chance,mm" too. Read-only.
+ * wind (km/h) and the direction it blows from (degrees, -1 unknown), feels-like in °C (feelsc), and the next six hours as "hour,code,day,temperature;..." (hours) - or no row before a city is picked. The seven days carry ",chance,mm" too. Read-only.
  *
  * It fetches only when asked and at most every 30 minutes (Forecast.REFRESH_MS), from the asking app's background
  * thread, so the add-on still runs no service. The query "cached" never goes online (for a settings summary).
  */
 public final class HomeProvider extends ContentProvider {
-    private static final String[] COLUMNS = {"city", "temp", "feels", "unit", "sky", "code", "day", "high", "low", "days", "aqi", "sunrise", "sunset", "todaycode", "rainchance", "rainmm", "next2h", "updated", "tempc", "tempf", "uv", "humidity", "wind", "winddir", "feelsc"};
+    private static final String[] COLUMNS = {"city", "temp", "feels", "unit", "sky", "code", "day", "high", "low", "days", "aqi", "sunrise", "sunset", "todaycode", "rainchance", "rainmm", "next2h", "updated", "tempc", "tempf", "uv", "humidity", "wind", "winddir", "feelsc", "hours"};
     /** Bumped when the cached fields change, so an older cache is fetched again. */
-    private static final int CACHE_VERSION = 8;
+    private static final int CACHE_VERSION = 11;
 
     @Override public boolean onCreate() {
         return true;
@@ -56,7 +56,14 @@ public final class HomeProvider extends ContentProvider {
                             .append(i + 1 < r.rainChance.size() ? r.rainChance.get(i + 1) : -1).append(',')
                             .append(i + 1 < r.rainMm.size() ? r.rainMm.get(i + 1) : 0.0);
                 }
-                cache.edit().putString("for", key).putInt("v", CACHE_VERSION).putLong("at", System.currentTimeMillis())
+                StringBuilder hours = new StringBuilder();
+                for (int i = 0; i < r.hours.size(); i++) {
+                    int[] h = r.hours.get(i);
+                    if (hours.length() > 0) hours.append(';');
+                    hours.append(h[0]).append(',').append(h[1]).append(',').append(h[2]).append(',')
+                            .append(Double.doubleToRawLongBits(r.hourTempC.get(i)));
+                }
+                cache.edit().putString("for", key).putString("hours", hours.toString()).putInt("v", CACHE_VERSION).putLong("at", System.currentTimeMillis())
                         .putLong("high", Double.doubleToRawLongBits(r.todayMaxC))
                         .putLong("low", Double.doubleToRawLongBits(r.todayMinC))
                         .putString("days", days.toString())
@@ -75,7 +82,7 @@ public final class HomeProvider extends ContentProvider {
         }
         if (!key.equals(cache.getString("for", ""))) {
             out.addRow(new Object[]{city, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                    null, null, null, null, null, null, null, null, null, null, null});
+                    null, null, null, null, null, null, null, null, null, null, null, null});
             return out;
         }
         boolean f = getContext().getSharedPreferences("options", 0).getBoolean("fahrenheit",
@@ -96,6 +103,14 @@ public final class HomeProvider extends ContentProvider {
                     .append(Forecast.degrees(Double.longBitsToDouble(Long.parseLong(p[3])), f));
             if (p.length >= 6) days.append(',').append(p[4]).append(',').append(p[5]);
         }
+        StringBuilder hours = new StringBuilder();
+        for (String h : cache.getString("hours", "").split(";")) {
+            String[] p = h.split(",");
+            if (p.length < 4) continue;
+            if (hours.length() > 0) hours.append(';');
+            hours.append(p[0]).append(',').append(p[1]).append(',').append(p[2]).append(',')
+                    .append(Forecast.degrees(Double.longBitsToDouble(Long.parseLong(p[3])), f));
+        }
         out.addRow(new Object[]{city, Forecast.degrees(temp, f), Forecast.degrees(feels, f), f ? "F" : "C",
                 getContext().getString(Forecast.sky(code, day)), code, day ? 1 : 0,
                 Double.isNaN(high) ? null : Forecast.degrees(high, f), Double.isNaN(low) ? null : Forecast.degrees(low, f),
@@ -104,7 +119,7 @@ public final class HomeProvider extends ContentProvider {
                 cache.getFloat("rainmm", 0f), cache.getString("next2h", ""), cache.getLong("at", 0),
                 Forecast.degrees(temp, false), Forecast.degrees(temp, true), cache.getInt("uv", -1),
                 cache.getInt("humidity", -1), cache.getInt("wind", -1), cache.getInt("winddir", -1),
-                Forecast.degrees(feels, false)});
+                Forecast.degrees(feels, false), hours.toString()});
         return out;
     }
 

@@ -35,9 +35,10 @@ final class WeatherSkyDrawable extends Drawable implements Animatable {
     private final Path clip = new Path();
     private final RectF box = new RectF();
     private final Random random = new Random();
-    /** Built once per size: the sky, the sun glow and a mist band (moved with a matrix, faded with alpha). */
-    private Shader sky, glow, mist;
-    private final android.graphics.Matrix move = new android.graphics.Matrix();
+    /** Built once per size: the sky and the sun glow. */
+    private Shader sky, glow;
+    /** A fog bank's oval, reused each frame. */
+    private final RectF bank = new RectF();
     /** Particles: x, y (px), speed, size, phase. */
     private float[][] parts = new float[0][];
     private long last, nextFlash, flashAt;
@@ -88,8 +89,6 @@ final class WeatherSkyDrawable extends Drawable implements Animatable {
         sky = new LinearGradient(0, b.top, 0, b.bottom, colours[0], colours[1], Shader.TileMode.CLAMP);
         glow = new RadialGradient(b.right - 0.12f * b.width(), b.top + 0.1f * b.height(), 0.6f * b.height(),
                 0x55FFF2B0, 0x00FFF2B0, Shader.TileMode.CLAMP);
-        mist = new LinearGradient(0, 0, b.width(), 0, new int[]{0x00FFFFFF, 0x26FFFFFF, 0x00FFFFFF}, null,
-                Shader.TileMode.CLAMP);
         int n = kind == RAIN ? (drizzle ? 24 : 40) : kind == STORM ? 46 : kind == SNOW ? 30
                 : kind == CLEAR && !day ? 18 : kind == CLOUDY && !day ? 12 : 0;
         parts = new float[n][];
@@ -178,13 +177,18 @@ final class WeatherSkyDrawable extends Drawable implements Animatable {
             }
         }
         if (kind == FOG) {
-            for (int i = 0; i < 3; i++) {
-                float y = b.top + (0.25f + 0.25f * i) * h;
-                move.setTranslate(b.left + (float) Math.sin(t * 0.15 + i * 2) * 0.15f * w, 0);
-                mist.setLocalMatrix(move);
-                paint.setShader(mist);
-                c.drawRect(b.left, y - 0.06f * h, b.right, y + 0.06f * h, paint);
-                paint.setShader(null);
+            // Four soft fog banks drifting right across the card in 50-80 s, each six nested ovals of very faint white
+            // so its edge fades out without rings.
+            for (int i = 0; i < 4; i++) {
+                float span = 1.8f * w;
+                float cx = b.left - 0.4f * w + ((t * span / (50 + 10 * i)) + i * span / 4) % span;
+                float cy = b.top + (0.2f + 0.2f * i) * h;
+                paint.setColor(0x0AFFFFFF);
+                for (int k = 0; k < 6; k++) {
+                    float rx = (0.34f - 0.04f * k) * w, ry = (0.08f - 0.01f * k) * h;
+                    bank.set(cx - rx, cy - ry, cx + rx, cy + ry);
+                    c.drawOval(bank, paint);
+                }
             }
         }
     }
