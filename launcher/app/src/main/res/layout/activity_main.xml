@@ -245,6 +245,19 @@
                                 android:fontFamily="@string/font_medium"
                                 android:textAllCaps="true" />
                         </LinearLayout>
+
+                        <!-- Its 24-hour time, hanging below the row (WorldClock). -->
+                        <TextClock
+                            android:id="@+id/worldTime24"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:format12Hour="HH:mm"
+                            android:format24Hour=""
+                            android:textColor="#8CFFFFFF"
+                            android:textSize="12sp"
+                            android:fontFamily="@string/font_medium"
+                            android:letterSpacing="0.1"
+                            android:fontFeatureSettings="tnum" />
                     </LinearLayout>
 
                     <!-- Third clock: the same block, its own city (slot 3). -->
@@ -301,6 +314,18 @@
                                 android:fontFamily="@string/font_medium"
                                 android:textAllCaps="true" />
                         </LinearLayout>
+
+                        <TextClock
+                            android:id="@id/worldTime24"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:format12Hour="HH:mm"
+                            android:format24Hour=""
+                            android:textColor="#8CFFFFFF"
+                            android:textSize="12sp"
+                            android:fontFamily="@string/font_medium"
+                            android:letterSpacing="0.1"
+                            android:fontFeatureSettings="tnum" />
                     </LinearLayout>
 
                     <View
@@ -321,6 +346,21 @@
                         android:layout_marginBottom="9dp"
                         android:orientation="vertical">
 
+                        <!-- The 24-hour time under a 12-hour clock: shown only while the clocks are 12-hour (an empty
+                             24-hour pattern, as the AM/PM clocks use; MainActivity hides it in 24-hour mode). -->
+                        <TextClock
+                            android:id="@+id/clock24"
+                            android:gravity="left"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="4dp"
+                            android:format12Hour="HH:mm"
+                            android:format24Hour=""
+                            android:textColor="#8CFFFFFF"
+                            android:textSize="12sp"
+                            android:fontFamily="@string/font_medium"
+                            android:letterSpacing="0.1"
+                            android:fontFeatureSettings="tnum" />
 
                         <TextClock
                             android:id="@+id/date"

@@ -137,11 +137,15 @@ final class WorldClock {
         ViewGroup row = (ViewGroup) block.getParent();
         row.setClipChildren(false);
         ((ViewGroup) row.getParent()).setClipChildren(false);   // the row's parent clips the row to its bounds too
+        // Its 24-hour line hangs below the row the same way, by a negative bottom margin of its height.
+        TextClock time24 = block.findViewById(R.id.worldTime24);
         block.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int want = Math.min(0, mainClock.getHeight() - v.getHeight());
+            int below = time24.getVisibility() == View.VISIBLE ? time24.getHeight() : 0;
+            int want = Math.min(0, mainClock.getHeight() - (v.getHeight() - below));
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-            if (lp.topMargin != want) {
+            if (lp.topMargin != want || lp.bottomMargin != -below) {
                 lp.topMargin = want;
+                lp.bottomMargin = -below;
                 v.post(() -> v.setLayoutParams(lp));
             }
         });
@@ -149,6 +153,7 @@ final class WorldClock {
         city.setText(prefs.getString(key("name", slot), "UTC"));
         time.setTimeZone(zone);
         ampm.setTimeZone(zone);
+        time24.setTimeZone(zone);
     }
 
     /** The city picker: type, Down or the keyboard's search key to the results, OK saves and calls {@code picked}. */

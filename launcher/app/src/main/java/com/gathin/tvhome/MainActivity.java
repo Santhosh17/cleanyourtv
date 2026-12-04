@@ -447,6 +447,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Config cfg = Config.load(this);
         homeAppKeys = RemoteKeys.parseAppKeys(cfg.appKeys);
         ClockFormat.apply(getWindow().getDecorView(), cfg.clockFormat);
+        if (ClockFormat.is24(this, cfg.clockFormat)) {   // the 24-hour lines would repeat a 24-hour clock
+            findViewById(R.id.clock24).setVisibility(View.GONE);
+            for (int id : new int[]{R.id.worldClock, R.id.worldClock3}) findViewById(id).findViewById(R.id.worldTime24).setVisibility(View.GONE);
+        }
         homeHoldAppKeys = RemoteKeys.parseHoldAppKeys(cfg.appKeys);
         appLibrarySelection = cfg.appLibrarySelection;
         libraryOkOpens = cfg.libraryOkOpens;
