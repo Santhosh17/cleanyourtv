@@ -42,6 +42,8 @@ public final class LauncherSettingsActivity extends Activity {
     static final String WEATHER_ANIMATION_KEY = "weather_animation";
     /** The small calendar (CalendarCard), on unless switched off here, and its background opacity in percent. */
     static final String CALENDAR_KEY = "calendar", CALENDAR_OPACITY_KEY = "calendar_opacity";
+    /** The calendar in the clock screensaver (ClockDream), on unless switched off here. */
+    static final String DREAM_CALENDAR_KEY = "dream_calendar";
     private static final int[] CALENDAR_OPACITIES = {0, 20, 40, 60, 80};
     /** Tiles around the focused one dimmed (MainActivity.dimTiles); on unless switched off here. */
     static final String DIM_OTHERS_KEY = "dim_others";
@@ -296,6 +298,11 @@ public final class LauncherSettingsActivity extends Activity {
                     }
                 });
         needs(preview, this::clockDreamOn, R.string.screensaver_needs_on);
+        if (WeatherNow.installed(this)) {
+            Item calendar = onOff(R.drawable.ic_calendar, R.string.dream_calendar_label, R.string.dream_calendar_description,
+                    DREAM_CALENDAR_KEY);
+            needs(calendar, this::clockDreamOn, R.string.screensaver_needs_on);
+        }
     }
 
     /** The TV's screensaver is on and is this launcher's clock. */

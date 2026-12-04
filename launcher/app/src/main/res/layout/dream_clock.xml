@@ -13,10 +13,18 @@
         android:scaleType="centerCrop"
         android:importantForAccessibility="no" />
 
+    <!-- The clock column and, beside it, the calendar (Launcher settings > Screensaver > Calendar): they drift
+         together. -->
     <LinearLayout
         android:id="@+id/dreamContent"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
         android:orientation="vertical">
 
         <LinearLayout
@@ -172,5 +180,14 @@
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+    </LinearLayout>
+
+        <com.gathin.tvhome.CalendarCard
+            android:id="@+id/dreamCalendar"
+            android:layout_width="240dp"
+            android:layout_height="250dp"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="64dp"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

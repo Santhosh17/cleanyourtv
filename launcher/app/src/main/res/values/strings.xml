@@ -111,6 +111,8 @@
     <string name="calendar_needs" translatable="false">Turn on Calendar first</string>
     <string name="calendar_today" translatable="false">Today</string>
     <string name="calendar_no_events" translatable="false">No events</string>
+    <string name="dream_calendar_label" translatable="false">Calendar</string>
+    <string name="dream_calendar_description" translatable="false">Show Home\'s calendar, with today\'s panchanga, beside the screensaver clock.</string>
     <string name="weather_animation_label" translatable="false">Animated weather</string>
     <string name="weather_animation_description" translatable="false">Light effects on the weather cards that match each city\'s weather: a sun glow, twinkling stars, drifting clouds, rain, snow, lightning or mist. They run only while the cards are on Home. Turn them off if Home ever feels slow.</string>
     <string name="weather2_city_label" translatable="false">Second card city</string>

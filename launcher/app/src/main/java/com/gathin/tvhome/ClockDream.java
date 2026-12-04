@@ -4,7 +4,8 @@ import android.service.dreams.DreamService;
 
 /**
  * Screensaver: the launcher's thin clock and date on black, over a slow ambient glow (ClockScene), with Home's
- * second and third clocks under them when world_clock is on (their cities from Launcher settings > Clock).
+ * second and third clocks under them when world_clock is on (their cities from Launcher settings > Clock), and Home's
+ * calendar beside them (from the Weather add-on, display only).
  * No network, no images: cheap enough for a 1 GB TV.
  */
 public class ClockDream extends DreamService {
@@ -27,6 +28,23 @@ public class ClockDream extends DreamService {
         ClockFormat.apply(getWindow().getDecorView(), Config.load(this).clockFormat);
         scene = new ClockScene(getWindow().getDecorView());
         scene.useHomeWallpaper(this);
+        showCalendar();
+    }
+
+    /** Home's calendar beside the clock (Launcher settings > Screensaver > Calendar), its days read off the main thread. */
+    private void showCalendar() {
+        android.content.SharedPreferences prefs = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
+        if (!prefs.getBoolean(LauncherSettingsActivity.DREAM_CALENDAR_KEY, true) || !WeatherNow.installed(this)) return;
+        CalendarCard card = findViewById(R.id.dreamCalendar);
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            CalendarCard.Days days = CalendarCard.read(getApplicationContext(), java.time.YearMonth.now());
+            main.post(() -> {
+                if (days == null || card.getWindowToken() == null) return;
+                card.setVisibility(android.view.View.VISIBLE);
+                card.show(days, prefs.getInt(LauncherSettingsActivity.CALENDAR_OPACITY_KEY, 0));
+            });
+        }, "dream-calendar").start();
     }
 
     private void showWorldClocks() {
