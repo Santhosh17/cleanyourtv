@@ -258,6 +258,21 @@
                             android:fontFamily="@string/font_medium"
                             android:letterSpacing="0.1"
                             android:fontFeatureSettings="tnum" />
+
+                        <!-- That city's date, as the main clock's, sized in code to the clock's width (WorldClock). -->
+                        <TextClock
+                            android:id="@+id/worldDate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:singleLine="true"
+                            android:format12Hour="@string/date_format_home"
+                            android:format24Hour="@string/date_format_home"
+                            android:textColor="#A6FFFFFF"
+                            android:textSize="14sp"
+                            android:fontFamily="@string/font_regular"
+                            android:letterSpacing="0.14"
+                            android:textAllCaps="true" />
                     </LinearLayout>
 
                     <!-- Third clock: the same block, its own city (slot 3). -->
@@ -326,6 +341,20 @@
                             android:fontFamily="@string/font_medium"
                             android:letterSpacing="0.1"
                             android:fontFeatureSettings="tnum" />
+
+                        <TextClock
+                            android:id="@id/worldDate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:singleLine="true"
+                            android:format12Hour="@string/date_format_home"
+                            android:format24Hour="@string/date_format_home"
+                            android:textColor="#A6FFFFFF"
+                            android:textSize="14sp"
+                            android:fontFamily="@string/font_regular"
+                            android:letterSpacing="0.14"
+                            android:textAllCaps="true" />
                     </LinearLayout>
 
                     <View

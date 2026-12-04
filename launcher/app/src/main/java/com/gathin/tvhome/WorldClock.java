@@ -137,10 +137,19 @@ final class WorldClock {
         ViewGroup row = (ViewGroup) block.getParent();
         row.setClipChildren(false);
         ((ViewGroup) row.getParent()).setClipChildren(false);   // the row's parent clips the row to its bounds too
-        // Its 24-hour line hangs below the row the same way, by a negative bottom margin of its height.
+        // Its 24-hour line and date hang below the row the same way, by a negative bottom margin of their height. The
+        // date shrinks to the clock's width (time and AM/PM), so the block keeps the clock's width.
         TextClock time24 = block.findViewById(R.id.worldTime24);
+        TextClock date = block.findViewById(R.id.worldDate);
+        View clockRow = (View) time.getParent();
         block.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int below = time24.getVisibility() == View.VISIBLE ? time24.getHeight() : 0;
+            float wide = date.getLayout() == null ? 0 : date.getLayout().getLineWidth(0), room = clockRow.getWidth();
+            if (wide > room + 1 && room > 0) {
+                float size = date.getTextSize() * room / wide;
+                v.post(() -> date.setTextSize(TypedValue.COMPLEX_UNIT_PX, size));
+            }
+            ViewGroup.MarginLayoutParams dlp = (ViewGroup.MarginLayoutParams) date.getLayoutParams();
+            int below = (time24.getVisibility() == View.VISIBLE ? time24.getHeight() : 0) + date.getHeight() + dlp.topMargin;
             int want = Math.min(0, mainClock.getHeight() - (v.getHeight() - below));
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
             if (lp.topMargin != want || lp.bottomMargin != -below) {
@@ -154,6 +163,12 @@ final class WorldClock {
         time.setTimeZone(zone);
         ampm.setTimeZone(zone);
         time24.setTimeZone(zone);
+        // The main date's look, after any date_format_override: its pattern and capitals.
+        TextClock mainDate = activity.findViewById(R.id.date);
+        date.setFormat12Hour(mainDate.getFormat12Hour());
+        date.setFormat24Hour(mainDate.getFormat24Hour());
+        date.setTransformationMethod(mainDate.getTransformationMethod());
+        date.setTimeZone(zone);
     }
 
     /** The city picker: type, Down or the keyboard's search key to the results, OK saves and calls {@code picked}. */
